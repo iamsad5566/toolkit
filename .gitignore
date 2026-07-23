@@ -1,0 +1,29 @@
+# General
+.DS_Store
+*.log
+
+# Go
+bin/
+pkg/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+password-manager/password-manager
+password-manager/vault.enc
+password-manager/config.json
+
+# Node
+node_modules/
+npm-debug.log
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
