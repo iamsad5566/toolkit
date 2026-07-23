@@ -1,18 +1,18 @@
 # 🧰 Toolkit (Multi-Project Open Source Repository)
 
-[English](README.md) | [繁體中文](password-manager/README.zh-TW.md) | [日本語](password-manager/README.ja.md)
+[English](README.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
-歡迎來到 **Toolkit**！這是一個多專案集錦儲存庫，每個獨立的專案直接以專案名稱命名資料夾進行分層與管理。
+Welcome to **Toolkit**! This is a multi-project open-source repository where each subproject is organized inside its own directory named by project title.
 
-## 📁 專案目錄列表
+## 📁 Project Directory
 
-| 專案名稱 | 路徑 | 主要語言 / 框架 | 說明 | 多國語言說明 | 狀態 |
+| Project Name | Path | Primary Tech Stack | Description | Multilingual Guides | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Password Manager** | [`password-manager`](password-manager) | Go + Fyne GUI | 密碼生成與管理器 (AES-256 加密 / 雙儲存模式) | [EN](password-manager/README.md) / [中文](password-manager/README.zh-TW.md) / [日本語](password-manager/README.ja.md) | 🟢 開發中 (v1.2.0) |
+| **Password Manager** | [`password-manager`](password-manager) | Go + Fyne GUI | Cross-platform password generator and vault manager (AES-256 / Dual Storage) | [EN](password-manager/README.md) / [中文](password-manager/README.zh-TW.md) / [日本語](password-manager/README.ja.md) | 🟢 Active (v1.2.0) |
 
 ---
 
-## 🛠️ 開發與貢獻指南
+## 🛠️ Development & Contribution
 
-- 每個專案皆具備獨立的套件管理、依賴與設定檔。
-- 請參閱各專案目錄內的 `README.md` 以取得詳細的執行與建置說明。
+- Each project maintains its own independent package manager, dependencies, and configuration files.
+- Refer to the individual `README.md` within each project folder for setup, build, and execution instructions.
