@@ -1,8 +1,9 @@
 {
   "name": "translate-plugin",
   "version": "0.1.0",
+  "type": "module",
   "description": "Real-time bilingual translation overlay for the Kobo web reader.",
   "scripts": {
-    "pack": "zip -r translate-plugin-v0.1.0.zip manifest.json src assets -x '*.DS_Store'"
+    "pack": "zip -r translate-plugin-v0.1.0.zip manifest.json src assets package.json -x '*.DS_Store'"
   }
 }

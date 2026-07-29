@@ -1,7 +1,7 @@
 /**
  * Probe for Chrome's built-in on-device translation model.
  *
- * If this is available it replaces the Google endpoint entirely: the model runs
+ * If this is available it serves the whole book without an LLM: the model runs
  * locally, so there is no quota, no IP block, and no network call per paragraph.
  * Paste into the DevTools console on any page.
  */

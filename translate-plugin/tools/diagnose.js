@@ -44,7 +44,8 @@
       failed: doc.querySelectorAll('[data-kbr-state="failed"]').length,
       pending: doc.querySelectorAll('[data-kbr-state="pending"]').length,
       viaLocal: doc.querySelectorAll('[data-kbr-engine="local"]').length,
-      viaGoogle: doc.querySelectorAll('[data-kbr-engine="google"]').length,
+      viaLlm: doc.querySelectorAll('[data-kbr-engine="llm"]').length,
+      viaOllama: doc.querySelectorAll('[data-kbr-engine="ollama"]').length,
       sample: (doc.body ? doc.body.innerText || '' : '').trim().slice(0, 80)
     });
 

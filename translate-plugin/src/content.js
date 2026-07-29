@@ -27,7 +27,19 @@ const STYLES = `
   border-left-color: rgba(180, 70, 70, 0.5);
   font-style: italic;
 }
-[${MARK}="pending"] { opacity: 0.75; transition: opacity 0.2s; }
+.kbr-loading {
+  color: rgba(120, 140, 200, 0.85);
+  font-style: italic;
+}
+.kbr-loading-pulse {
+  display: inline-block;
+  animation: kbrPulse 1.4s infinite ease-in-out;
+}
+@keyframes kbrPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1.0; }
+}
+[${MARK}="pending"] { opacity: 0.85; transition: opacity 0.2s; }
 
 /* Kept deliberately faint so it doesn't fight the book's typography — the
    marker only becomes obvious once the pointer is actually on the paragraph. */
@@ -90,7 +102,16 @@ function injectStyles(doc) {
 
 const RETRY_DELAY = 8000;
 const MAX_ATTEMPTS = 5;
-const PENDING_TIMEOUT = 25000;
+const PENDING_TIMEOUT = 95000;
+// Ollama serialises batches, so a paragraph near the end of a freshly opened
+// chapter legitimately waits out several batches ahead of it. Giving up at 95s
+// would re-queue work that is still coming, doubling the load that caused the
+// wait in the first place.
+const OLLAMA_PENDING_TIMEOUT = 300000;
+
+function pendingTimeout() {
+  return settings.engine === 'ollama' ? OLLAMA_PENDING_TIMEOUT : PENDING_TIMEOUT;
+}
 
 /**
  * Neither 'failed' nor 'pending' may be terminal.
@@ -105,7 +126,7 @@ function reclaim(el) {
   const state = el.getAttribute(MARK);
 
   if (state === 'pending') {
-    if (Date.now() - Number(el.dataset.kbrSince || 0) < PENDING_TIMEOUT) return false;
+    if (Date.now() - Number(el.dataset.kbrSince || 0) < pendingTimeout()) return false;
     el.removeAttribute(MARK);
     return true;
   }
@@ -132,6 +153,12 @@ function isCandidate(el) {
   if (text.length < MIN_CHARS) return false;
   if (!/\p{L}/u.test(text)) return false; // page numbers, separators, ornaments
 
+  // Some Japanese EPUBs ship obfuscated/subsetted fonts, so textContent comes
+  // out as replacement chars and stray Jamo rather than readable text. Sending
+  // that to a translator is pure waste.
+  if (text.includes('�')) return false;
+  if (/[ᄀ-ᇿ-]/.test(text)) return false;
+
   // Already Chinese — nothing to do.
   const han = (text.match(/\p{Script=Han}/gu) || []).length;
   if (han / text.length > 0.3) return false;
@@ -139,9 +166,23 @@ function isCandidate(el) {
   return true;
 }
 
-// ------------------------------------------------------------- rendering ---
+function renderLoadingBelow(el) {
+  if (settings.layout !== 'below') return;
+  if (el.nextElementSibling && el.nextElementSibling.classList.contains('kbr-loading')) return;
+  const node = el.ownerDocument.createElement('div');
+  node.className = `${TRANSLATION_CLASS} kbr-loading`;
+  node.innerHTML = `<span class="kbr-loading-pulse">📖 譯文生成中…</span>`;
+  el.insertAdjacentElement('afterend', node);
+}
+
+function clearLoadingBelow(el) {
+  if (el.nextElementSibling && el.nextElementSibling.classList.contains('kbr-loading')) {
+    el.nextElementSibling.remove();
+  }
+}
 
 function renderBelow(el, translated) {
+  clearLoadingBelow(el);
   const node = el.ownerDocument.createElement('div');
   node.className = TRANSLATION_CLASS;
   node.textContent = translated;
@@ -289,9 +330,9 @@ function watchPointer(doc) {
 // ---------------------------------------------------------- local engine ---
 
 /**
- * Chrome's built-in on-device translator. When present this replaces the Google
- * endpoint entirely — the model runs locally, so there is no quota, no CAPTCHA
- * wall, and no per-paragraph network call.
+ * Chrome's built-in on-device translator. When present it serves the whole book
+ * without an LLM — the model runs locally, so there is no key, no quota, and no
+ * network call at all.
  *
  * It lives in the content script rather than the service worker deliberately:
  * a worker teardown mid-request is what stranded paragraphs in 'pending', and
@@ -299,10 +340,14 @@ function watchPointer(doc) {
  */
 const LANG_TAGS = { 'zh-TW': 'zh-Hant', 'zh-CN': 'zh-Hans' };
 
-let localTranslator = null;
-let localTranslatorKey = '';
+const MIN_DETECT_CHARS = 120;
+
 let localDisabled = false;
+let needsUserGesture = null; // pair key awaiting a download click in the popup
 let detectedSource = null;
+let detector = null;
+let detectSamples = [];
+const translators = new Map(); // "src->tgt" -> Promise<Translator|null>
 const localCache = new Map();
 
 function localEngineAvailable() {
@@ -313,33 +358,52 @@ function toTag(lang) {
   return LANG_TAGS[lang] || lang;
 }
 
-/** Books are single-language; detect once from the first real paragraph. */
+/**
+ * Detect the book's language once, but not from the first paragraph alone —
+ * front matter is often in a different language from the body (a Japanese book
+ * commonly opens with an English copyright page). Accumulate samples until
+ * there's enough text to be confident, then lock the answer in.
+ */
 async function resolveSource(text) {
   if (settings.source !== 'auto') return toTag(settings.source);
   if (detectedSource) return detectedSource;
   if (typeof LanguageDetector === 'undefined') return 'en';
 
+  detectSamples.push(text);
+  const combined = detectSamples.join(' ');
+
   try {
-    const detector = await LanguageDetector.create();
-    const [best] = await detector.detect(text);
-    detectedSource = best && best.confidence > 0.4 ? best.detectedLanguage : 'en';
+    detector = detector || (await LanguageDetector.create());
+    const [best] = await detector.detect(combined);
+    if (!best) return null;
+
+    // Only commit once the sample is long enough AND the model is confident.
+    // Until then serve the provisional guess without caching it.
+    if (combined.length >= MIN_DETECT_CHARS && best.confidence > 0.5) {
+      detectedSource = best.detectedLanguage;
+      detectSamples = [];
+      return detectedSource;
+    }
+    return best.confidence > 0.5 ? best.detectedLanguage : null;
   } catch {
-    detectedSource = 'en';
+    return null;
   }
-  return detectedSource;
 }
 
+/**
+ * One translator per language pair, kept alive. Books quote other languages,
+ * and rebuilding the instance on every switch would reload the model each time.
+ */
 async function getLocalTranslator(source, target) {
   const key = `${source}->${target}`;
-  if (localTranslatorKey === key && localTranslator) return localTranslator;
+  if (translators.has(key)) return translators.get(key);
 
-  localTranslatorKey = key;
-  localTranslator = (async () => {
+  const pending = (async () => {
     const pair = { sourceLanguage: source, targetLanguage: target };
     const state = await Translator.availability(pair);
     if (state === 'unavailable') return null;
 
-    if (state !== 'available') showToast('正在下載翻譯模型…');
+    if (state !== 'available') showToast(`正在下載翻譯模型（${key}）…`);
     const instance = await Translator.create({
       ...pair,
       monitor(monitor) {
@@ -352,15 +416,24 @@ async function getLocalTranslator(source, target) {
     showToast('翻譯模型就緒', true);
     return instance;
   })().catch((err) => {
-    // Most likely the model download needs a user gesture — the popup button
-    // covers that case. Fall back to the network engine meanwhile.
-    console.warn('[kbr] local translator unavailable:', err.message);
-    localTranslator = null;
-    localTranslatorKey = '';
+    console.warn(`[kbr] local translator unavailable (${key}):`, err.message);
+    translators.delete(key);
+
+    // Chrome refuses to start a model download without a user gesture, which a
+    // content script can never have. Falling through to the network here is
+    // wasteful rather than helpful: the free local model is one click away,
+    // while every fallback left is a paid or slow LLM call.
+    if (/user gesture/i.test(err.message)) {
+      needsUserGesture = key;
+      showToast(`需要下載本機模型（${key}）：請點擴充功能圖示 → 下載本機翻譯模型`);
+    } else {
+      showToast(`本機模型 ${key} 無法載入，改用 LLM 翻譯`, true);
+    }
     return null;
   });
 
-  return localTranslator;
+  translators.set(key, pending);
+  return pending;
 }
 
 /** Returns the translated string, or null if the local engine can't serve it. */
@@ -415,11 +488,13 @@ async function translateElement(el) {
   if (el.hasAttribute(MARK)) return;
   el.setAttribute(MARK, 'pending');
   el.dataset.kbrSince = String(Date.now()); // lets reclaim() free a stuck request
+  renderLoadingBelow(el);
 
   const text = el.textContent.replace(/\s+/g, ' ').trim();
 
-  // Preferred path: on-device model. No network, no quota, no rate limit.
-  if (settings.engine !== 'google') {
+  // On-device model runs here in the content script; every other engine is a
+  // network call and lives in the service worker (see background.js).
+  if (settings.engine === 'local' || settings.engine === 'auto') {
     try {
       const local = await translateLocally(text);
       if (local) {
@@ -431,7 +506,10 @@ async function translateElement(el) {
     } catch (err) {
       console.warn('[kbr] local translate failed, falling back:', err.message);
     }
-    if (settings.engine === 'local') {
+    // Waiting on a click in the popup — the download is one click away, so
+    // don't spend a paid LLM call on a paragraph the local model will serve.
+    if (settings.engine === 'local' || needsUserGesture) {
+      clearLoadingBelow(el);
       el.setAttribute(MARK, 'failed');
       el.dataset.kbrRetryAt = String(Date.now() + RETRY_DELAY);
       return;
@@ -444,38 +522,41 @@ async function translateElement(el) {
     // while the request is in flight, so impose our own deadline.
     response = await Promise.race([
       chrome.runtime.sendMessage({ type: 'translate', text }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), PENDING_TIMEOUT))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), pendingTimeout()))
     ]);
   } catch {
     // Extension reloaded, or the worker never answered. Let it be retried.
+    clearLoadingBelow(el);
     el.removeAttribute(MARK);
     return;
   }
 
-  if (!response || response.error) {
-    // While Google is blocking us, waiting isn't a failed attempt — don't burn
-    // the retry budget, just hold off until the cooldown expires.
-    const attempts = Number(el.dataset.kbrAttempts || 0) + (response?.blocked ? 0 : 1);
+  if (!response || response.error || !response.text || !response.text.trim()) {
+    const attempts = Number(el.dataset.kbrAttempts || 0) + 1;
     el.dataset.kbrAttempts = String(attempts);
-    el.dataset.kbrRetryAt = String(
-      Date.now() + (response?.retryAfter || RETRY_DELAY * Math.max(1, attempts))
-    );
+    el.dataset.kbrRetryAt = String(Date.now() + RETRY_DELAY * attempts);
     el.setAttribute(MARK, 'failed');
 
-    // Only surface the error once the retries are exhausted — a transient block
-    // shouldn't splash red text across the page.
-    if (settings.layout === 'below' && attempts >= MAX_ATTEMPTS) {
-      const node = el.ownerDocument.createElement('div');
-      node.className = TRANSLATION_CLASS;
-      node.setAttribute('data-kbr-error', '');
-      node.textContent = `[翻譯失敗] ${response?.error || 'no response'}`;
-      el.insertAdjacentElement('afterend', node);
+    if (settings.layout === 'below') {
+      let node = el.nextElementSibling;
+      if (!node || !node.classList.contains(TRANSLATION_CLASS)) {
+        node = el.ownerDocument.createElement('div');
+        node.className = `${TRANSLATION_CLASS} kbr-loading`;
+        el.insertAdjacentElement('afterend', node);
+      }
+      if (attempts >= MAX_ATTEMPTS) {
+        node.setAttribute('data-kbr-error', '');
+        node.textContent = `[翻譯失敗] ${response?.error || '無效譯文或模型回傳空字串'}`;
+      } else {
+        node.className = `${TRANSLATION_CLASS} kbr-loading`;
+        node.innerHTML = `<span class="kbr-loading-pulse">⚠️ 譯文重試中 (${attempts}/${MAX_ATTEMPTS})…</span>`;
+      }
     }
     return;
   }
 
   el.setAttribute(MARK, 'done');
-  el.dataset.kbrEngine = 'google';
+  el.dataset.kbrEngine = response.engine || settings.engine;
   render(el, response.text);
 }
 
@@ -560,8 +641,9 @@ function tick() {
 
     // A chapter frame is one long horizontal track — tens of thousands of
     // pixels wide, holding every page of the chapter at once. Translating the
-    // whole frame means dozens of requests in one burst, which Google rate
-    // limits. Restrict it to the page on screen plus a screen of lookahead.
+    // whole frame means translating the entire chapter up front — expensive on
+    // a paid API and slow on Ollama, and most of it is never read in this
+    // session. Restrict it to the page on screen plus a screen of lookahead.
     const offset = frameOffset(doc);
     const padX = window.innerWidth * 1.2;
     const padY = window.innerHeight * 1.2;
@@ -621,7 +703,33 @@ function selfDriveTick() {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  // Lets the popup report the pair actually in use instead of assuming English.
+  if (msg?.type === 'getStatus') {
+    sendResponse({
+      isTop: window.top === window,
+      hasLocalEngine: typeof Translator !== 'undefined',
+      detectedSource,
+      pairs: [...translators.keys()]
+    });
+    return true;
+  }
+
+  // The popup finished a download that we weren't allowed to start ourselves.
+  if (msg?.type === 'modelReady') {
+    needsUserGesture = null;
+    translators.clear();
+    for (const doc of collectDocuments(document)) {
+      for (const el of doc.querySelectorAll(`[${MARK}="failed"]`)) {
+        el.removeAttribute(MARK);
+        delete el.dataset.kbrAttempts;
+        delete el.dataset.kbrRetryAt;
+      }
+    }
+    showToast('本機模型已就緒，重新翻譯中…', true);
+    return;
+  }
+
   if (msg?.type !== 'settingsChanged') return;
   const previous = settings;
   settings = msg.settings;
@@ -646,6 +754,13 @@ chrome.runtime
     if (!settings.enabled) return;
 
     if (isTopFrame) {
+      // Stamped so a stale error log is easy to tell apart from a live one.
+      const { version } = chrome.runtime.getManifest();
+      console.info(
+        `[kbr v${version}] ready — engine: ${settings.engine}, ` +
+          `local model: ${typeof Translator !== 'undefined' ? 'present' : 'absent'}, ` +
+          `target: ${settings.target}, source: ${settings.source}`
+      );
       startScheduler();
       return;
     }

@@ -26,6 +26,17 @@
       #engineState { margin-top: 6px; font-size: 11px; color: #7b839a; }
       #engineState.ready { color: #2f7a4d; }
       #engineState.warn { color: #a8702c; }
+      input[type="text"], input[type="password"] {
+        width: 100%; padding: 5px 6px; border: 1px solid #d3d8e2;
+        border-radius: 6px; background: #fff; font: inherit; box-sizing: border-box;
+      }
+      fieldset {
+        margin: 12px 0 0; padding: 10px 12px 12px;
+        border: 1px solid #e2e6ee; border-radius: 8px; background: #fff;
+      }
+      legend { padding: 0 4px; font-size: 11px; color: #7b839a; }
+      fieldset label:first-of-type { margin-top: 0; }
+      .hint { margin-top: 6px; font-size: 11px; color: #9098ac; }
     </style>
   </head>
   <body>
@@ -61,12 +72,53 @@
 
     <label for="engine">翻譯引擎</label>
     <select id="engine">
-      <option value="auto">自動（優先使用本機模型）</option>
-      <option value="local">僅用本機模型</option>
-      <option value="google">僅用 Google 翻譯</option>
+      <option value="auto">自動（本機模型，失敗時用已設定的 LLM）</option>
+      <option value="local">Chrome 內建模型</option>
+      <option value="llm">雲端 LLM（自備 API key）</option>
+      <option value="ollama">Ollama（本機大模型）</option>
     </select>
     <div id="engineState"></div>
 
+    <fieldset id="llmPanel" hidden>
+      <legend>雲端 LLM</legend>
+
+      <label for="llmProvider">供應商</label>
+      <select id="llmProvider">
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="openai">OpenAI</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="compatible">OpenAI 相容（自訂端點）</option>
+      </select>
+
+      <label for="llmModel">模型</label>
+      <input type="text" id="llmModel" placeholder="claude-sonnet-5" />
+
+      <label for="llmBaseUrl" id="llmBaseUrlLabel" hidden>API 端點</label>
+      <input type="text" id="llmBaseUrl" placeholder="https://api.deepseek.com/v1" hidden />
+
+      <label for="llmKey">API key</label>
+      <input type="password" id="llmKey" placeholder="貼上後會自動儲存" />
+      <div class="hint">金鑰只存在本機（storage.local），不會同步到 Google 帳號。</div>
+    </fieldset>
+
+    <fieldset id="ollamaPanel" hidden>
+      <legend>Ollama</legend>
+
+      <label for="ollamaBaseUrl">端點</label>
+      <input type="text" id="ollamaBaseUrl" placeholder="http://localhost:11434" />
+
+      <label for="ollamaModel">模型</label>
+      <select id="ollamaModel">
+        <option value="">載入中…</option>
+      </select>
+      <button id="refreshOllama" style="margin-top: 8px">讀取已安裝的模型</button>
+      <div class="hint" id="ollamaHint">
+        Ollama 需要允許本擴充功能的來源，否則會被 CORS 擋下 —— 詳見 README。
+      </div>
+    </fieldset>
+
+    <button id="grant" hidden>授予網路存取權限</button>
+    <button id="test" hidden>測試連線</button>
     <button id="download">下載本機翻譯模型</button>
     <button id="clear">清除翻譯快取</button>
     <div id="status"></div>
