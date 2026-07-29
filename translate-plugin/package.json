@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Real-time bilingual translation overlay for the Kobo web reader.",
+  "license": "MIT",
+  "private": true,
   "scripts": {
-    "pack": "zip -r translate-plugin-v0.1.0.zip manifest.json src assets package.json -x '*.DS_Store'"
+    "pack": "rm -f translate-plugin-v$npm_package_version.zip && zip -r translate-plugin-v$npm_package_version.zip manifest.json src assets/icon16.png assets/icon48.png assets/icon128.png -x '*.DS_Store'"
   }
 }

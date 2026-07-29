@@ -14,7 +14,7 @@ Three translation engines: **Chrome's built-in on-device model** (free, offline)
 - **Batched LLM translation** — the LLM engine coalesces the paragraphs currently on screen into a single request (2 paragraphs per call for cloud APIs, 6 for Ollama). The model sees surrounding context, so pronouns, names, and register stay consistent instead of drifting paragraph to paragraph — and the system prompt isn't re-billed on every passage.
 - **Keys stay local** — API keys live in `chrome.storage.local`, never `storage.sync`, so they are not replicated to your Google account.
 - **Current page only** — Kobo lays a whole chapter out as a track tens of thousands of pixels wide. The script derives each paragraph's position to translate just the visible page plus a screen of lookahead, not the entire chapter.
-- **Persistent cache** — network translations are stored in `chrome.storage.local`, keyed by text + target language; the local engine keeps its own in-memory cache.
+- **Persistent cache** — LLM translations are stored in `chrome.storage.local`, keyed by text + target language + engine, capped at 4000 entries and evicted oldest-first so it can't silently exhaust the 10MB quota mid-book. The local engine keeps its own in-memory cache.
 - **Three display modes** — translation below each paragraph, hover bubble (leaves Kobo's pagination untouched), or replace the original.
 - **Frame-aware** — Kobo renders each chapter into its own `blob:` iframe. The script walks into same-origin child frames from the top document and works out which chapter is actually on screen.
 - **Nothing gets stuck** — timed-out requests and failed paragraphs are both reclaimed and retried, so an outage never leaves permanent holes in a chapter.

@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+
+# Build output — regenerate with `npm run pack`, never commit.
+*.zip

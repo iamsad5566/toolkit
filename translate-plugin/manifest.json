@@ -26,7 +26,7 @@
       "matches": [
         "https://read.kobobooks.com/*",
         "https://reader.kobo.com/*",
-        "https://*.kobo.com/*"
+        "https://readnow.kobo.com/*"
       ],
       "js": [
         "src/content.js"
