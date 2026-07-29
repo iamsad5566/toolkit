@@ -13,6 +13,7 @@
 | **Wiper Veil (雨刷)** | [`wiper-veil`](wiper-veil) | HTML5 Canvas + Svelte 5 / Vanilla JS | 車内視点からの雨天フロントガラスとデュアルワイパーシミュレーション | [EN](wiper-veil/README.md) / [中文](wiper-veil/README.zh-TW.md) / [日本語](wiper-veil/README.ja.md) | 🟢 アクティブ |
 | **Defog Veil (撥霧)** | [`defog-veil`](defog-veil) | HTML5 Canvas + Svelte 5 / Vanilla JS | 結露ガラスの霧を拭き取り再結露をシミュレートする動的マスク層 | [EN](defog-veil/README.md) / [中文](defog-veil/README.zh-TW.md) / [日本語](defog-veil/README.ja.md) | 🟢 アクティブ |
 | **Ink Journey Archive (水墨漫遊)** | [`ink-journey`](ink-journey) | Svelte 5 + GSAP + SVG Filters | 水墨画風の山道を進むインタラクティブなポートフォリオ旅 | [EN](ink-journey/README.md) / [中文](ink-journey/README.zh-TW.md) / [日本語](ink-journey/README.ja.md) | 🟢 アクティブ |
+| **Kobo バイリンガルリーダー** | [`translate-plugin`](translate-plugin) | Chrome Extension (MV3) + Vanilla JS | Kobo ウェブリーダーにリアルタイム対訳を重ねる拡張機能 | [EN](translate-plugin/README.md) / [中文](translate-plugin/README.zh-TW.md) / [日本語](translate-plugin/README.ja.md) | 🟡 ベータ (v0.1.0) |
 
 ---
 

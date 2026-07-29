@@ -13,6 +13,7 @@ Welcome to **Toolkit**! This is a multi-project open-source repository where eac
 | **Wiper Veil (雨刷)** | [`wiper-veil`](wiper-veil) | HTML5 Canvas + Svelte 5 / Vanilla JS | Driving vehicle windshield wiper experience with procedural night highway | [EN](wiper-veil/README.md) / [中文](wiper-veil/README.zh-TW.md) / [日本語](wiper-veil/README.ja.md) | 🟢 Active |
 | **Defog Veil (撥霧)** | [`defog-veil`](defog-veil) | HTML5 Canvas + Svelte 5 / Vanilla JS | Simulated cold fogged glass mask layer with realistic wiping & re-condensation | [EN](defog-veil/README.md) / [中文](defog-veil/README.zh-TW.md) / [日本語](defog-veil/README.ja.md) | 🟢 Active |
 | **Ink Journey Archive (水墨漫遊)** | [`ink-journey`](ink-journey) | Svelte 5 + GSAP + SVG Filters | Interactive ink-wash mountain path journey from previous website version | [EN](ink-journey/README.md) / [中文](ink-journey/README.zh-TW.md) / [日本語](ink-journey/README.ja.md) | 🟢 Active |
+| **Kobo Bilingual Reader** | [`translate-plugin`](translate-plugin) | Chrome Extension (MV3) + Vanilla JS | Real-time bilingual translation overlay for the Kobo web reader | [EN](translate-plugin/README.md) / [中文](translate-plugin/README.zh-TW.md) / [日本語](translate-plugin/README.ja.md) | 🟡 Beta (v0.1.0) |
 
 ---
 

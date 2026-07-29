@@ -11,12 +11,12 @@
 {#if milestone}
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
     <!-- Scrim -->
-    <div
-      class="absolute inset-0 bg-slate-900/90 backdrop-blur-sm cursor-pointer"
+    <button
+      type="button"
+      class="absolute inset-0 bg-slate-900/90 backdrop-blur-sm cursor-pointer border-none p-0"
       onclick={onClose}
-      role="button"
-      tabindex="-1"
-    ></div>
+      aria-label="Close modal"
+    ></button>
 
     <!-- Dialog Box -->
     <div

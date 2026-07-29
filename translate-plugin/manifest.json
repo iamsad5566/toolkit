@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Kobo Bilingual Reader",
+  "version": "0.1.0",
+  "description": "Real-time bilingual translation overlay for the Kobo web reader.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://clients5.google.com/*",
+    "https://readnow.kobo.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://read.kobobooks.com/*",
+        "https://reader.kobo.com/*",
+        "https://*.kobo.com/*"
+      ],
+      "js": ["src/content.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "Kobo Bilingual Reader",
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "48": "assets/icon48.png",
+      "128": "assets/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  }
+}

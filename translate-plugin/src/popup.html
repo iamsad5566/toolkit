@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kobo Bilingual Reader</title>
+    <style>
+      body {
+        width: 260px;
+        margin: 0;
+        padding: 14px 16px 16px;
+        font: 13px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        color: #1d2330;
+        background: #fbfbfd;
+      }
+      h1 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+      label { display: block; margin: 10px 0 4px; font-size: 12px; color: #5b6478; }
+      select { width: 100%; padding: 5px 6px; border: 1px solid #d3d8e2; border-radius: 6px; background: #fff; }
+      .row { display: flex; align-items: center; justify-content: space-between; }
+      button {
+        margin-top: 14px; width: 100%; padding: 7px;
+        border: 1px solid #d3d8e2; border-radius: 6px;
+        background: #fff; cursor: pointer; font: inherit; color: #5b6478;
+      }
+      button:hover { background: #f0f2f7; }
+      #status { margin-top: 8px; min-height: 16px; font-size: 11px; color: #7b839a; }
+      #engineState { margin-top: 6px; font-size: 11px; color: #7b839a; }
+      #engineState.ready { color: #2f7a4d; }
+      #engineState.warn { color: #a8702c; }
+    </style>
+  </head>
+  <body>
+    <h1>Kobo 雙語對照</h1>
+
+    <div class="row">
+      <label for="enabled" style="margin: 0">啟用即時翻譯</label>
+      <input type="checkbox" id="enabled" />
+    </div>
+
+    <label for="target">譯文語言</label>
+    <select id="target">
+      <option value="zh-TW">繁體中文</option>
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
+
+    <label for="source">原文語言</label>
+    <select id="source">
+      <option value="auto">自動偵測</option>
+      <option value="en">English</option>
+      <option value="ja">日本語</option>
+      <option value="fr">Français</option>
+      <option value="de">Deutsch</option>
+    </select>
+
+    <label for="layout">對照方式</label>
+    <select id="layout">
+      <option value="below">段落下方（會影響分頁排版）</option>
+      <option value="hover">滑鼠停留顯示（不影響排版）</option>
+      <option value="replace">直接取代原文</option>
+    </select>
+
+    <label for="engine">翻譯引擎</label>
+    <select id="engine">
+      <option value="auto">自動（優先使用本機模型）</option>
+      <option value="local">僅用本機模型</option>
+      <option value="google">僅用 Google 翻譯</option>
+    </select>
+    <div id="engineState"></div>
+
+    <button id="download">下載本機翻譯模型</button>
+    <button id="clear">清除翻譯快取</button>
+    <div id="status"></div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
