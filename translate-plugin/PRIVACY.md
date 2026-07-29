@@ -73,6 +73,6 @@ be known in advance, and is never granted in full.
 
 ## Contact
 
-Questions about this policy: <YOUR-CONTACT-EMAIL>
+Questions about this policy: chen3210g@gmail.com
 
-Source code: <YOUR-REPOSITORY-URL>
+Source code: https://github.com/iamsad5566/toolkit/tree/main/translate-plugin
