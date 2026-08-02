@@ -76,7 +76,7 @@ OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 
 ## ⚠️ 已知限制
 
-- **會影響分頁。** Kobo 用 CSS 多欄排版分頁，在段落下方插入譯文（`below` 模式）會把文字擠到後面的頁面，頁數與閱讀進度會偏移。若希望完全不動 Kobo 的版面，請改用 `hover` 模式。
+- **會影響分頁。** Kobo 用 CSS 多欄排版分頁，而且頁數是章節載入時量一次就記住。在段落下方插入譯文（`below` 模式）會把章節撐長，多出來的欄位確實存在，卻落在閱讀器認知的最後一頁之外 —— 章節後段因此讀不到。目前有兩層緩解：載入中的佔位會先預留譯文大概需要的高度，讓每段只重排一次而不是兩次；欄數一旦跨過整頁邊界，就請閱讀器重新量一次（實際改動章節 frame 的尺寸，再補一個 `resize` 事件）。若你的閱讀器版本兩個訊號都不理會，可在彈出視窗按**重新計算章節頁數**，或改用完全不動版面的 `hover` 模式。
 - **本機模型需要 Chrome 138 以上**，且僅支援部分語言對。彈出視窗會顯示 `availability` 狀態；在「自動」模式下，不支援的語言對會退回你設定好的 LLM。
 - **LLM 引擎會產生費用。** 批次翻譯已大幅降低 token 用量，但整本書仍是實際成本 —— 開始前請先用「測試連線」確認模型名稱正確，避免因打錯字而反覆失敗重試。
 - **LLM 引擎較慢。** 每批約需數秒，因此譯文是一批一批出現，而非逐段即時浮現。
@@ -85,10 +85,11 @@ OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 
 ## 🔍 疑難排解
 
-`tools/` 內有兩個可直接貼進 DevTools console 的診斷腳本：
+`tools/` 內有三個可直接貼進 DevTools console 的診斷腳本：
 
 - `diagnose.js` —— 走遍整個 frame 樹，回報每一章的段落數、翻譯狀態（`done` / `failed` / `pending`）、使用的引擎，並重播 tick 的每一層過濾條件。
 - `check-builtin-ai.js` —— 檢查 Chrome 內建翻譯模型是否可用，並實際翻一句話驗證。
+- `pagination-probe.js` —— 回報每個顯示中的章節實際佔了幾欄，並提供 `kbrNudge()` 手動要求閱讀器重新分頁。`below` 模式下章節後段消失時用它。
 
 ## 🏗 專案結構
 
@@ -104,7 +105,8 @@ translate-plugin/
 │   └── popup.js
 └── tools/
     ├── diagnose.js          frame 樹與 tick 過濾診斷
-    └── check-builtin-ai.js  本機模型可用性檢查
+    ├── check-builtin-ai.js  本機模型可用性檢查
+    └── pagination-probe.js  實際欄數 vs. 閱讀器記住的頁數
 ```
 
 兩個引擎刻意放在不同層級：

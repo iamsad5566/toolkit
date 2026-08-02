@@ -42,17 +42,43 @@ const STYLES = `
 [${MARK}="pending"] { opacity: 0.85; transition: opacity 0.2s; }
 
 /* Kept deliberately faint so it doesn't fight the book's typography — the
-   marker only becomes obvious once the pointer is actually on the paragraph. */
+   marker only becomes obvious once the pointer is actually on the paragraph.
+   The highlight hangs off [data-kbr-active] rather than :hover: Kobo covers the
+   chapter frame with a transparent hit layer, so the paragraph itself never
+   matches :hover and a CSS-only rule would simply never fire. */
 .kbr-hover-anchor {
   cursor: help;
-  text-decoration: underline dotted rgba(120, 140, 200, 0.4);
-  text-underline-offset: 0.22em;
+  text-decoration-line: underline;
+  text-decoration-color: rgba(120, 140, 200, 0.38);
   text-decoration-thickness: 1px;
-  transition: background-color 0.15s;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 0.18s ease;
 }
-.kbr-hover-anchor:hover {
-  background-color: rgba(120, 140, 200, 0.12);
-  text-decoration-color: rgba(120, 140, 200, 0.75);
+.kbr-hover-anchor[data-kbr-pending] {
+  text-decoration-style: dotted;
+}
+.kbr-hover-anchor[data-kbr-active] {
+  text-decoration-color: rgba(120, 140, 200, 0.85);
+}
+/* The highlight is painted line by line in the top document rather than as a
+   background on the paragraph. A paragraph is a block, so a background covers
+   the first line's indent and the empty tail of the last line — a rectangle
+   that misses both ends of the sentence it is supposed to mark. */
+.kbr-hover-marks {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.kbr-hover-marks.kbr-show {
+  opacity: 1;
+}
+.kbr-hover-mark {
+  position: absolute;
+  border-radius: 3px;
+  background-color: rgba(120, 140, 200, 0.16);
 }
 .kbr-toast {
   position: fixed;
@@ -69,19 +95,76 @@ const STYLES = `
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
   pointer-events: none;
 }
+/* Positioned with a transform rather than left/top so moving between
+   paragraphs is one interpolated property — the bubble glides to the next
+   paragraph instead of teleporting — and so the entrance can ride the same
+   transition. */
 .kbr-hover-bubble {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 2147483647;
-  max-width: min(38em, 80vw);
-  padding: 0.6em 0.85em;
-  border-radius: 8px;
-  background: rgba(28, 32, 44, 0.96);
-  color: #f2f4f8;
+  max-width: min(34em, 78vw);
+  padding: 0.72em 0.95em;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(42, 46, 60, 0.97), rgba(24, 27, 36, 0.97));
+  color: #eef1f7;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.68;
+  letter-spacing: 0.01em;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  text-wrap: pretty;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 12px 34px -10px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
   pointer-events: none;
+  opacity: 0;
+  transform: translate3d(var(--kbr-x, 0px), calc(var(--kbr-y, 0px) + 6px), 0) scale(0.985);
+  transform-origin: var(--kbr-arrow, 50%) var(--kbr-origin-y, 0%);
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  will-change: transform, opacity;
+}
+.kbr-hover-bubble.kbr-show {
+  opacity: 1;
+  transform: translate3d(var(--kbr-x, 0px), var(--kbr-y, 0px), 0) scale(1);
+}
+/* The caret lives on the bubble, so the clipping for over-long translations
+   has to happen on an inner box or it would cut the caret off too. */
+.kbr-hover-bubble-body {
+  max-height: 42vh;
+  overflow: hidden;
+}
+.kbr-hover-bubble-body.kbr-clipped {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent);
+}
+.kbr-hover-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--kbr-arrow, 50%);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.kbr-hover-bubble[data-kbr-placement="below"]::after {
+  top: -5px;
+  background: rgba(42, 46, 60, 0.97);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kbr-hover-bubble[data-kbr-placement="above"]::after {
+  bottom: -5px;
+  background: rgba(24, 27, 36, 0.97);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kbr-hover-bubble { transition: opacity 0.01s linear; }
+  .kbr-hover-anchor { transition: none; }
+  .kbr-loading-pulse { animation: none; opacity: 0.7; }
 }
 `;
 
@@ -166,12 +249,44 @@ function isCandidate(el) {
   return true;
 }
 
+/**
+ * Height the translation is likely to need, in px.
+ *
+ * Used to reserve the space up front. Without it every paragraph reflows twice
+ * — once for the one-line placeholder, once when the real text lands — and in a
+ * reader that paginates by column, each reflow shoves the sentence you are
+ * reading onto a different page. The estimate deliberately leans low: coming up
+ * short costs a small nudge, overshooting leaves a visible hole in the page.
+ */
+const CJK_SCRIPTS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+function estimateHeight(el) {
+  const win = el.ownerDocument.defaultView;
+  const width = el.getBoundingClientRect().width;
+  if (!win || width < 40) return 0;
+
+  const font = (parseFloat(win.getComputedStyle(el).fontSize) || 16) * 0.94; // .kbr-translation
+  const text = el.textContent.trim();
+  const cjkSource = CJK_SCRIPTS.test(text);
+  const cjkTarget = settings.target.startsWith('zh') || settings.target === 'ja';
+
+  // A Latin source collapses to roughly half as many CJK characters; the
+  // reverse expands. CJK sets about one character per em, Latin about half.
+  const ratio = cjkTarget ? (cjkSource ? 0.95 : 0.45) : cjkSource ? 2.0 : 1.05;
+  const perLine = Math.max(6, Math.floor((width - font * 0.6) / (font * (cjkTarget ? 1 : 0.52))));
+  const lines = Math.max(1, Math.ceil((text.length * ratio) / perLine));
+  return Math.round(lines * font * 1.55); // 1.55 = .kbr-translation line-height
+}
+
 function renderLoadingBelow(el) {
   if (settings.layout !== 'below') return;
   if (el.nextElementSibling && el.nextElementSibling.classList.contains('kbr-loading')) return;
   const node = el.ownerDocument.createElement('div');
   node.className = `${TRANSLATION_CLASS} kbr-loading`;
   node.innerHTML = `<span class="kbr-loading-pulse">📖 譯文生成中…</span>`;
+
+  const reserved = estimateHeight(el);
+  if (reserved) node.style.minHeight = `${reserved}px`;
   el.insertAdjacentElement('afterend', node);
 }
 
@@ -203,7 +318,20 @@ function renderReplace(el, translated) {
  */
 function renderHover(el, translated) {
   el.classList.add('kbr-hover-anchor');
+  el.removeAttribute('data-kbr-pending');
   el.dataset.kbrTranslation = translated;
+  refreshBubble(el); // the reader may be hovering it right now, waiting
+}
+
+/**
+ * Mark the paragraph the moment it is queued, not when the answer arrives.
+ * Hovering a paragraph that is still in flight otherwise looks identical to
+ * hovering one the extension decided to skip.
+ */
+function markHoverPending(el) {
+  if (settings.layout !== 'hover') return;
+  el.classList.add('kbr-hover-anchor');
+  el.setAttribute('data-kbr-pending', '');
 }
 
 function render(el, translated) {
@@ -221,23 +349,211 @@ function render(el, translated) {
  * a bubble appended inside the frame gets shifted off-screen and then clipped
  * by the frame's overflow.
  */
+const HOVER_SHOW_DELAY = 90; // sweeping the pointer across a page shouldn't strobe
+const HOVER_HIDE_DELAY = 130; // and the gap between two lines shouldn't blink it out
+const BUBBLE_GAP = 10; // between the paragraph and the bubble
+const BUBBLE_EDGE = 10; // between the bubble and the viewport
+
 let bubble = null;
+let bubbleBody = null;
+let bubbleBox = { x: 0, w: 0 };
 let hoverAnchor = null;
+let hoverOffset = { x: 0, y: 0 };
+let hoverShown = false;
 let hoverQueued = false;
+let showTimer = 0;
+let hideTimer = 0;
+let pointerX = 0;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(value, Math.max(min, max)));
+}
 
 function ensureBubble() {
   if (bubble && bubble.isConnected) return bubble;
   injectStyles(document);
   bubble = document.createElement('div');
   bubble.className = 'kbr-hover-bubble';
-  bubble.style.display = 'none';
+  bubbleBody = document.createElement('div');
+  bubbleBody.className = 'kbr-hover-bubble-body';
+  bubble.appendChild(bubbleBody);
   document.body.appendChild(bubble);
   return bubble;
 }
 
+const MARK_PAD_X = 1.5;
+const MARK_PAD_Y = 2;
+const MAX_MARKS = 200; // a chapter-long <li> shouldn't spray hundreds of nodes
+
+let marksLayer = null;
+
+function ensureMarks() {
+  if (marksLayer && marksLayer.isConnected) return marksLayer;
+  injectStyles(document);
+  marksLayer = document.createElement('div');
+  marksLayer.className = 'kbr-hover-marks';
+  document.body.appendChild(marksLayer);
+  return marksLayer;
+}
+
+/**
+ * Collapse the range's rects into one per line.
+ *
+ * getClientRects() returns a rect per text run, so a line broken by an <em> or
+ * a <span> comes back in pieces; drawn separately they overlap at the seams and
+ * the tint doubles up into visible bars. Merging needs the horizontal test as
+ * well as the vertical one: a paragraph that spans a column break has lines at
+ * the same height in both columns, and those must stay apart.
+ */
+function mergeLineRects(rects) {
+  const lines = [];
+
+  for (const rect of rects) {
+    if (rect.width < 1 || rect.height < 1) continue;
+
+    const line = lines.find(
+      (candidate) =>
+        Math.abs(candidate.top - rect.top) < 2 &&
+        Math.abs(candidate.bottom - rect.bottom) < 2 &&
+        rect.left <= candidate.right + 4 &&
+        rect.right >= candidate.left - 4
+    );
+
+    if (!line) {
+      if (lines.length >= MAX_MARKS) break;
+      lines.push({ top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right });
+      continue;
+    }
+    line.top = Math.min(line.top, rect.top);
+    line.bottom = Math.max(line.bottom, rect.bottom);
+    line.left = Math.min(line.left, rect.left);
+    line.right = Math.max(line.right, rect.right);
+  }
+
+  return lines;
+}
+
+function drawMarks(anchor, offset) {
+  const layer = ensureMarks();
+  const range = anchor.ownerDocument.createRange();
+  range.selectNodeContents(anchor);
+  const lines = mergeLineRects(range.getClientRects());
+
+  layer.replaceChildren(
+    ...lines.map((line) => {
+      const mark = document.createElement('div');
+      mark.className = 'kbr-hover-mark';
+      mark.style.left = `${line.left + offset.x - MARK_PAD_X}px`;
+      mark.style.top = `${line.top + offset.y - MARK_PAD_Y}px`;
+      mark.style.width = `${line.right - line.left + MARK_PAD_X * 2}px`;
+      mark.style.height = `${line.bottom - line.top + MARK_PAD_Y * 2}px`;
+      return mark;
+    })
+  );
+  layer.classList.add('kbr-show');
+}
+
+/** Fade out but keep the nodes: they are invisible, and the next hover
+ *  replaces them wholesale anyway. */
+function clearMarks() {
+  if (marksLayer) marksLayer.classList.remove('kbr-show');
+}
+
+function setActive(el, on) {
+  if (!el || !el.isConnected) return;
+  if (on) el.setAttribute('data-kbr-active', '');
+  else el.removeAttribute('data-kbr-active');
+}
+
 function hideBubble() {
-  if (bubble) bubble.style.display = 'none';
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  showTimer = 0;
+  hideTimer = 0;
+  if (bubble) bubble.classList.remove('kbr-show');
+  clearMarks();
+  setActive(hoverAnchor, false);
+  hoverShown = false;
   hoverAnchor = null;
+}
+
+/** Leaving an anchor waits a beat: the pointer crossing a line gap, a hyphen,
+ *  or the seam between two paragraphs shouldn't cost a full hide/show cycle. */
+function scheduleHide() {
+  if (!hoverAnchor || hideTimer) return;
+  clearTimeout(showTimer);
+  showTimer = 0;
+  hideTimer = setTimeout(hideBubble, HOVER_HIDE_DELAY);
+}
+
+/** Aim the caret at the pointer, clamped inside the bubble's own rounding. */
+function pointCaret(x) {
+  if (!bubble || !bubbleBox.w) return;
+  const local = clamp(Math.round(x - bubbleBox.x), 16, bubbleBox.w - 16);
+  bubble.style.setProperty('--kbr-arrow', `${local}px`);
+}
+
+function showBubble(anchor, offset) {
+  const node = ensureBubble();
+
+  const translated = anchor.dataset.kbrTranslation;
+  if (translated) bubbleBody.textContent = translated;
+  else bubbleBody.innerHTML = `<span class="kbr-loading-pulse">📖 譯文生成中…</span>`;
+
+  // Measure first: the bubble is laid out even at opacity 0, so its final size
+  // is known before it is placed and nothing has to flash to be measured.
+  bubbleBody.classList.remove('kbr-clipped');
+  const width = node.offsetWidth;
+  const height = node.offsetHeight;
+  if (bubbleBody.scrollHeight > bubbleBody.clientHeight + 1) {
+    bubbleBody.classList.add('kbr-clipped');
+  }
+
+  const rect = anchor.getBoundingClientRect();
+  const left = rect.left + offset.x;
+  const right = rect.right + offset.x;
+  const top = rect.top + offset.y;
+  const bottom = rect.bottom + offset.y;
+
+  const x = clamp(
+    Math.round((left + right) / 2 - width / 2),
+    BUBBLE_EDGE,
+    window.innerWidth - width - BUBBLE_EDGE
+  );
+
+  const roomBelow = window.innerHeight - bottom - BUBBLE_GAP - BUBBLE_EDGE;
+  const roomAbove = top - BUBBLE_GAP - BUBBLE_EDGE;
+  const placement = height <= roomBelow || roomBelow >= roomAbove ? 'below' : 'above';
+  const y = clamp(
+    Math.round(placement === 'below' ? bottom + BUBBLE_GAP : top - BUBBLE_GAP - height),
+    BUBBLE_EDGE,
+    window.innerHeight - height - BUBBLE_EDGE
+  );
+
+  node.dataset.kbrPlacement = placement;
+  node.style.setProperty('--kbr-x', `${x}px`);
+  node.style.setProperty('--kbr-y', `${y}px`);
+  node.style.setProperty('--kbr-origin-y', placement === 'above' ? '100%' : '0%');
+  bubbleBox = { x, w: width };
+  pointCaret(pointerX);
+
+  // Coming from hidden, land the transform before revealing it — otherwise the
+  // entrance is a glide from wherever the previous paragraph left the bubble.
+  if (!hoverShown) {
+    node.style.transition = 'none';
+    void node.offsetWidth;
+    node.style.transition = '';
+  }
+  node.classList.add('kbr-show');
+  drawMarks(anchor, offset);
+  hoverShown = true;
+}
+
+/** Redraw in place — used when the translation for the hovered paragraph
+ *  arrives while its "生成中" bubble is still open. */
+function refreshBubble(el) {
+  if (el !== hoverAnchor || !hoverShown) return;
+  showBubble(el, hoverOffset);
 }
 
 /** Offset of a document's frame chain relative to the top viewport. */
@@ -281,30 +597,44 @@ function anchorAt(x, y) {
 
 function updateHover(x, y) {
   if (settings.layout !== 'hover') return;
+  pointerX = x;
+
+  // The chapter frame is re-rendered wholesale on a page turn, which can take
+  // the anchor out from under an open bubble.
+  if (hoverAnchor && !hoverAnchor.isConnected) hideBubble();
 
   const found = anchorAt(x, y);
   if (!found) {
-    if (hoverAnchor) hideBubble();
+    scheduleHide();
     return;
   }
-  if (found.anchor === hoverAnchor) return;
+
+  clearTimeout(hideTimer);
+  hideTimer = 0;
+  hoverOffset = found.offset;
+
+  if (found.anchor === hoverAnchor) {
+    pointCaret(x); // caret tracks the pointer along a paragraph; bubble stays put
+    return;
+  }
+
+  setActive(hoverAnchor, false);
   hoverAnchor = found.anchor;
+  setActive(hoverAnchor, true);
 
-  const node = ensureBubble();
-  node.textContent = found.anchor.dataset.kbrTranslation || '';
-  node.style.display = 'block';
-
-  const rect = found.anchor.getBoundingClientRect();
-  const left = rect.left + found.offset.x;
-  const bottom = rect.bottom + found.offset.y;
-  const top = rect.top + found.offset.y;
-
-  node.style.left = `${Math.max(8, Math.min(left, window.innerWidth - node.offsetWidth - 8))}px`;
-  node.style.top = `${
-    bottom + 8 + node.offsetHeight > window.innerHeight
-      ? Math.max(8, top - node.offsetHeight - 8)
-      : bottom + 8
-  }px`;
+  // Already open: swap the text and glide across. Cold: wait out the intent
+  // delay, so crossing a page doesn't fire a bubble per paragraph on the way.
+  if (hoverShown) {
+    showBubble(found.anchor, found.offset);
+    return;
+  }
+  clearTimeout(showTimer);
+  showTimer = setTimeout(() => {
+    showTimer = 0;
+    if (hoverAnchor === found.anchor && found.anchor.isConnected) {
+      showBubble(found.anchor, found.offset);
+    }
+  }, HOVER_SHOW_DELAY);
 }
 
 /**
@@ -325,6 +655,13 @@ function watchPointer(doc) {
 
   doc.addEventListener('mousemove', onMove, { passive: true });
   doc.addEventListener('mouseleave', hideBubble, { passive: true });
+
+  // A page turn, a keyboard shortcut or a scroll moves the text out from under
+  // the bubble; leaving it floating over the new page is worse than losing it.
+  doc.addEventListener('click', hideBubble, { passive: true });
+  doc.addEventListener('keydown', hideBubble, { passive: true });
+  doc.addEventListener('wheel', hideBubble, { passive: true });
+  doc.addEventListener('scroll', hideBubble, { passive: true, capture: true });
 }
 
 // ---------------------------------------------------------- local engine ---
@@ -489,6 +826,7 @@ async function translateElement(el) {
   el.setAttribute(MARK, 'pending');
   el.dataset.kbrSince = String(Date.now()); // lets reclaim() free a stuck request
   renderLoadingBelow(el);
+  markHoverPending(el);
 
   const text = el.textContent.replace(/\s+/g, ' ').trim();
 
@@ -552,6 +890,15 @@ async function translateElement(el) {
         node.innerHTML = `<span class="kbr-loading-pulse">⚠️ 譯文重試中 (${attempts}/${MAX_ATTEMPTS})…</span>`;
       }
     }
+
+    // Hover mode has no place to put a retry counter, so say something only
+    // once retrying is over — until then the dotted "pending" underline is the
+    // honest state.
+    if (settings.layout === 'hover' && attempts >= MAX_ATTEMPTS) {
+      el.removeAttribute('data-kbr-pending');
+      el.dataset.kbrTranslation = `⚠️ 翻譯失敗：${response?.error || '模型回傳空字串'}`;
+      refreshBubble(el);
+    }
     return;
   }
 
@@ -601,6 +948,99 @@ function isFrameOnScreen(doc) {
     rect.top < parentWin.innerHeight &&
     rect.left < parentWin.innerWidth
   );
+}
+
+// -------------------------------------------------------- repagination ---
+
+/**
+ * Kobo measures a chapter once, turns its width into a page count, and from
+ * then on paginates by translating the body. Inserting a translation under a
+ * paragraph makes that track longer — but the page count doesn't follow, so the
+ * extra columns exist in the DOM and are simply unreachable: the tail of the
+ * chapter goes missing, which is exactly the symptom of `below` mode.
+ *
+ * There is no API to ask the reader to re-measure, so nudge the two signals any
+ * paginator listens to: a real size change on the frame element, which fires
+ * ResizeObserver and the frame's own resize event, and a resize on the top
+ * window. If Kobo listens to neither this is a no-op — it can't make things
+ * worse, and the manual button in the popup runs the same path on demand.
+ *
+ * Fired only when the column count actually crossed a boundary. Every nudge
+ * costs a full reflow of the chapter, and content that still fits inside the
+ * pages the reader already knows about has nothing to gain from one.
+ */
+const REPAGINATE_DELAY = 900;
+const columnsSeen = new WeakMap(); // doc -> column count as of the last nudge
+const repaginateTimers = new WeakMap();
+let resizeSettleUntil = 0;
+
+function columnCount(doc) {
+  const page = doc.defaultView?.innerWidth || 0;
+  if (!page || !doc.body) return 0;
+  const track = Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth);
+  return Math.ceil(track / page);
+}
+
+function watchLayoutGrowth(doc) {
+  if (settings.layout !== 'below') return;
+  const columns = columnCount(doc);
+  if (!columns) return;
+
+  const seen = columnsSeen.get(doc);
+  // A window resize repaginates the chapter on its own; re-baseline against the
+  // new geometry instead of chasing it with a nudge of our own.
+  if (seen === undefined || Date.now() < resizeSettleUntil) {
+    columnsSeen.set(doc, columns);
+    return;
+  }
+  if (columns <= seen) return;
+
+  columnsSeen.set(doc, columns);
+  clearTimeout(repaginateTimers.get(doc));
+  repaginateTimers.set(doc, setTimeout(() => repaginate(doc), REPAGINATE_DELAY));
+}
+
+function repaginate(doc) {
+  const win = doc.defaultView;
+  if (!win) return;
+
+  let frame;
+  try {
+    frame = win.frameElement;
+  } catch {
+    return;
+  }
+  if (!frame) return;
+
+  const width = frame.getBoundingClientRect().width;
+  if (width < 2) return;
+
+  // A synthetic resize event alone would be ignored by an observer-based
+  // paginator, so change the box for real and put it back a frame later.
+  const inline = frame.style.width;
+  frame.style.width = `${width - 1}px`;
+  resizeSettleUntil = Date.now() + 1500;
+
+  requestAnimationFrame(() => {
+    frame.style.width = inline;
+    requestAnimationFrame(() => {
+      try {
+        win.dispatchEvent(new Event('resize'));
+      } catch {
+        /* frame went away mid-nudge */
+      }
+      window.dispatchEvent(new Event('resize'));
+      resizeSettleUntil = Date.now() + 1500;
+      console.info(`[kbr] chapter now ${columnCount(doc)} columns — asked the reader to re-measure`);
+    });
+  });
+}
+
+function repaginateVisibleFrames() {
+  for (const doc of collectDocuments(document)) {
+    if (doc === document) continue;
+    if (isFrameOnScreen(doc)) repaginate(doc);
+  }
 }
 
 /** Depth-first walk of every same-origin document reachable from `doc`. */
@@ -662,11 +1102,19 @@ function tick() {
       translateElement(el);
       sent++;
     }
+
+    // Translations land asynchronously, so the frame is measured every tick
+    // rather than only on the ticks that queued work.
+    watchLayoutGrowth(doc);
   }
 }
 
 function startScheduler() {
   watchPointer(document); // Kobo's page-turn overlay lives in the top frame
+  window.addEventListener('resize', () => {
+    resizeSettleUntil = Date.now() + 1500;
+    hideBubble();
+  }, { passive: true });
   tick();
   setInterval(tick, POLL_INTERVAL);
 }
@@ -684,8 +1132,12 @@ function reset(doc) {
       delete el.dataset.kbrOriginal;
     }
     el.removeAttribute(MARK);
+    el.removeAttribute('data-kbr-pending');
+    el.removeAttribute('data-kbr-active');
+    delete el.dataset.kbrTranslation;
     el.classList.remove(TRANSLATION_CLASS, 'kbr-hover-anchor');
   }
+  hideBubble();
 }
 
 /** Fallback path: translate this document without asking whether it's on
@@ -712,6 +1164,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       detectedSource,
       pairs: [...translators.keys()]
     });
+    return true;
+  }
+
+  // Manual escape hatch for the pagination nudge: if the reader still shows a
+  // stale page count, this asks it to re-measure without reloading the book.
+  if (msg?.type === 'repaginate') {
+    repaginateVisibleFrames();
+    sendResponse({ ok: true });
     return true;
   }
 

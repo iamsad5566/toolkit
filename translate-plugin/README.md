@@ -63,7 +63,7 @@ OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 
 ## ⚠️ Known limitations
 
-- **Pagination shift.** Kobo paginates with CSS columns. Inserting translation blocks (`below` mode) pushes text onto later pages, so the page count and progress bar drift. Use `hover` mode if you want Kobo's layout untouched.
+- **Pagination shift.** Kobo paginates with CSS columns and caches the page count it measured when the chapter loaded. Inserting translation blocks (`below` mode) makes the chapter longer, so the extra columns exist but sit past the last page the reader knows about — the tail of the chapter becomes unreachable. Two mitigations: the loading placeholder reserves roughly the height the translation will need, so each paragraph reflows once instead of twice, and whenever the column count crosses a page boundary the extension asks the reader to re-measure (a real size change on the chapter frame plus a `resize` on the window). If your build of the reader ignores both signals, hit **重新計算章節頁數 / Recount chapter pages** in the popup, or use `hover` mode, which never changes the layout.
 - **The local model needs Chrome 138+** and only covers some language pairs. The popup reports the `availability` state; under `auto`, unsupported pairs fall back to the configured LLM.
 - **The LLM engine costs money.** Batching cuts token use substantially, but a whole book is still a real bill — run **Test connection** first so a typo'd model name fails once in the popup instead of repeatedly mid-read.
 - **The LLM engine is slower.** Each batch takes a few seconds, so translations appear a batch at a time rather than paragraph by paragraph.
@@ -72,10 +72,11 @@ OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 
 ## 🔍 Troubleshooting
 
-Two scripts in `tools/` can be pasted straight into the DevTools console:
+Three scripts in `tools/` can be pasted straight into the DevTools console:
 
 - `diagnose.js` — walks the frame tree and reports each chapter's paragraph count, translation state (`done` / `failed` / `pending`), which engine served it, and replays every filter `tick()` applies.
 - `check-builtin-ai.js` — checks whether Chrome's built-in model is available and translates a sample sentence to prove it.
+- `pagination-probe.js` — reports how many columns each visible chapter really occupies, and offers `kbrNudge()` to fire the re-measure request by hand. Use it when the end of a chapter goes missing in `below` mode.
 
 ## 🏗 Structure
 
@@ -91,7 +92,8 @@ translate-plugin/
 │   └── popup.js
 └── tools/
     ├── diagnose.js          Frame tree and tick-filter diagnostic
-    └── check-builtin-ai.js  Local model availability probe
+    ├── check-builtin-ai.js  Local model availability probe
+    └── pagination-probe.js  Column count vs. the reader's cached page count
 ```
 
 The two engines sit at different layers on purpose:

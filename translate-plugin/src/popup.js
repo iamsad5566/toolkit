@@ -225,6 +225,7 @@ async function load() {
     ? '已儲存（重新輸入可覆蓋）'
     : '貼上後會自動儲存';
 
+  refreshLayoutState();
   refreshEngineState();
 }
 
@@ -386,6 +387,28 @@ downloadButton.addEventListener('click', async () => {
   } finally {
     downloadButton.disabled = false;
   }
+});
+
+// Only 'below' lengthens the chapter, so only 'below' can strand its tail.
+function refreshLayoutState() {
+  const below = $('layout').value === 'below';
+  $('repaginate').hidden = !below;
+  $('repaginateHint').hidden = !below;
+}
+
+$('layout').addEventListener('change', refreshLayoutState);
+
+$('repaginate').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  try {
+    // frameId 0: the top frame owns the frame tree and does the nudging.
+    await chrome.tabs.sendMessage(tab.id, { type: 'repaginate' }, { frameId: 0 });
+    status.textContent = '已請閱讀器重新分頁';
+  } catch {
+    status.textContent = '目前分頁不是 Kobo 閱讀器';
+  }
+  setTimeout(() => (status.textContent = ''), 2000);
 });
 
 document.getElementById('clear').addEventListener('click', async () => {

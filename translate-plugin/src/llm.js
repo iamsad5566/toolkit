@@ -17,7 +17,7 @@ const SYSTEM_PROMPT = [
   'CRITICAL TRANSLATION RULES:',
   '1. NO SUMMARIZATION: DO NOT summarize, condense, abbreviate, or omit any sentences or details. Translate EVERY single sentence, clause, and nuance in full length matching the richness of the original text.',
   '2. FULL TRANSLATION: Translate EVERY English word, verb, and phrase into natural Chinese (e.g. translate "sing" to "唱", "run" to "跑", "dance" to "跳舞"). Never leave common English verbs or words untranslated. Do NOT output mixed sentences like "請 sing 吧". Only keep character names or specific place names in English if appropriate.',
-  '3. TRADITIONAL CHINESE: If the target language is Traditional Chinese (zh-TW / 繁體中文), you MUST output 100% Traditional Chinese characters (繁體字/正體字). Do NOT output Simplified Chinese (简体字).',
+  '3. TRADITIONAL CHINESE: If the target language is Traditional Chinese (zh-TW / 繁體中文), you MUST output 100% Traditional Chinese characters (繁體字/正體字). Please choose the words and Sentences Taiwanese people use. Do NOT output Simplified Chinese (简体字).',
   '',
   'Return only the translations. Do not add notes, commentary, romanisation, explanations, or system tags.',
   'If a passage is already in the target language, return it unchanged.'
